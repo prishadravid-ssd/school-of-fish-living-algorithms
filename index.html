@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School of Fish — Boids Simulation</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: linear-gradient(#003366, #001a33);
+      font-family: Arial, sans-serif;
+      color: white;
+      text-align: center;
+    }
+    header {
+      padding: 15px;
+    }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>School of Fish — Boids Simulation</h1>
+    <p>A calming underwater swarm of fish created using boid flocking behavior.</p>
+  </header>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <script>
+    let fish = [];
+
+    class Fish {
+      constructor() {
+        this.position = createVector(random(width), random(height));
+        this.velocity = p5.Vector.random2D();
+        this.velocity.setMag(random(2, 4));
+        this.acceleration = createVector();
+        this.maxForce = 0.2;
+        this.maxSpeed = 3;
+        this.size = 12;
+      }
+
+      edges() {
+        if (this.position.x > width) this.position.x = 0;
+        if (this.position.x < 0) this.position.x = width;
+        if (this.position.y > height) this.position.y = 0;
+        if (this.position.y < 0) this.position.y = height;
+      }
+
+      align(fish) {
+        let perception = 60;
+        let steering = createVector();
+        let total = 0;
+        for (let other of fish) {
+          let d = dist(this.position.x, this.position.y, other.position.x, other.position.y);
+          if (other !== this && d < perception) {
+            steering.add(other.velocity);
+            total++;
+          }
+        }
+        if (total > 0) {
+          steering.div(total);
+          steering.setMag(this.maxSpeed);
+          steering.sub(this.velocity);
+          steering.limit(this.maxForce);
+        }
+        return steering;
+      }
+
+      cohesion(fish) {
+        let perception = 50;
+        let steering = createVector();
+        let total = 0;
+        for (let other of fish) {
+          let d = dist(this.position.x, this.position.y, other.position.x, other.position.y);
+          if (other !== this && d < perception) {
+            steering.add(other.position);
+            total++;
+          }
+        }
+        if (total > 0) {
+          steering.div(total);
+          steering.sub(this.position);
+          steering.setMag(this.maxSpeed);
+          steering.sub(this.velocity);
+          steering.limit(this.maxForce);
+        }
+        return steering;
+      }
+
+      separation(fish) {
+        let perception = 30;
+        let steering = createVector();
+        let total = 0;
+        for (let other of fish) {
+          let d = dist(this.position.x, this.position.y, other.position.x, other.position.y);
+          if (other !== this && d < perception) {
+            let diff = p5.Vector.sub(this.position, other.position);
+            diff.div(d);
+            steering.add(diff);
+            total++;
+          }
+        }
+        if (total > 0) {
+          steering.div(total);
+          steering.setMag(this.maxSpeed);
+          steering.sub(this.velocity);
+          steering.limit(this.maxForce);
+        }
+        return steering;
+      }
+
+      flock(fish) {
+        this.acceleration.add(this.align(fish));
+        this.acceleration.add(this.cohesion(fish));
+        this.acceleration.add(this.separation(fish));
+      }
+
+      update() {
+        this.position.add(this.velocity);
+        this.velocity.add(this.acceleration);
+        this.velocity.limit(this.maxSpeed);
+        this.acceleration.mult(0);
+      }
+
+      drawFish() {
+        let angle = this.velocity.heading();
+        push();
+        translate(this.position.x, this.position.y);
+        rotate(angle);
+        fill(0, 200, 255);
+        noStroke();
+        beginShape();
+        vertex(-this.size, -this.size/2);
+        vertex(this.size, 0);
+        vertex(-this.size, this.size/2);
+        endShape(CLOSE);
+        pop();
+      }
+    }
+
+    function setup() {
+      createCanvas(windowWidth, windowHeight);
+      for (let i = 0; i < 120; i++) fish.push(new Fish());
+    }
+
+    function draw() {
+      background(0, 40, 80);
+
+      for (let f of fish) {
+        f.edges();
+        f.flock(fish);
+        f.update();
+        f.drawFish();
+      }
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+    }
+  </script>
+
+</body>
+</html>
